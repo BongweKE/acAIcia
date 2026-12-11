@@ -12,5 +12,5 @@ supabase
 python-dotenv
 pytest
 # Mistral enrichment (--ocr / --autometadata) — optional, lazy-imported.
-mistralai>=3.0
+mistralai>=3.11.0
 pydantic
