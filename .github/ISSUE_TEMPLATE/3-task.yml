@@ -1,0 +1,24 @@
+name: Task
+description: Chore, refactor, docs, or infra work without user-facing behavior change
+title: "chore: "
+labels: [task]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What
+      description: The concrete work item.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: Rationale / which ADR or SOP it serves.
+  - type: dropdown
+    id: docs
+    attributes:
+      label: Needs docs?
+      options: ["Yes — docs/sops/ or docs/ must be updated", "No"]
+    validations:
+      required: true

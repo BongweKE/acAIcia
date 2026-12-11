@@ -9,8 +9,8 @@ The acAIcia frontend is a modern **Vite 5 + React 18 + TypeScript + React Router
 ## 🏛️ Component & Context Structure
 
 - **Context Providers (`frontend/src/context/`)**:
-  - `AuthContext`: Generates machine UUID (`acaicia_machine_id`) used as `guest_session_id` in API calls.
-  - `ChatContext`: Manages chat messages, research prompt pills, RAG status stage polling, feedback modal state, and multi-session chat history stored in `localStorage`. Includes consecutive error tracking (aborts only after 10 consecutive network failures), 180-second polling timeout limit, dynamic backend stage updates, and auto-resume polling for pending queries on session mount or switch.
+  - `AuthContext`: Generates a machine UUID (`acaicia_machine_id`) used as `guest_session_id` in API calls. Authentication is currently a stub: `user` is always `null`, `role` is always `researcher`, and the guest query counter is unlimited. There is no login, no RBAC, and no per-user query quota.
+  - `ChatContext`: Manages chat messages, research prompt pills, RAG status stage polling, feedback modal state, and multi-session chat history stored in `localStorage`. Includes consecutive error tracking (aborts only after 15 consecutive network failures), a 240-second polling limit (matching the backend's 4-minute stream timeout), dynamic backend stage updates, and auto-resume polling for pending queries on session mount or switch.
   - `SettingsContext`: Fetches and displays active LLM model provider in read-only mode for user views, and manages custom synthesis instructions.
   - `ToastContext`: Provides global UI notification toasts.
 - **Pages (`frontend/src/pages/`)**:
@@ -20,6 +20,11 @@ The acAIcia frontend is a modern **Vite 5 + React 18 + TypeScript + React Router
   - `AboutPage`: Mission and Landscape Alliance background.
   - `FeedbackPage`: Dedicated citation feedback and correction submission page.
   - `AdminPage`: Administrator observability dashboard with telemetry, P50/P95 latencies, stage timing breakdowns, user satisfaction metrics, evaluation benchmark tables, and global LLM model selection.
+
+> **No data-entry UI.** Adding documents to the corpus is an operator task performed
+> with `ingestion/ingest.py` (see [data_ingestion.md](data_ingestion.md)); there is no
+> upload page or endpoint in the SPA or the FastAPI backend. `/admin` is read-only
+> apart from model selection, cache clearing, alert resolution and evaluation runs.
 
 ---
 

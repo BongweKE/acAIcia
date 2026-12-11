@@ -1,50 +1,71 @@
-# acAIcia Contributing Guidelines & Standard Operating Procedures (SOPs)
+# Contributing to acAIcia
 
-Welcome to the **acAIcia** project! Due to our unique architecture, strict uptime requirements, and complex multi-agent structure, all contributions must strictly adhere to this SOP.
+acAIcia is the Landscape Alliance (formerly CIFOR-ICRAF) AI research assistant —
+a Vite + React 18 SPA over a FastAPI multi-agent RAG backend, with Supabase
+(pgvector) storage and Railway hosting.
 
-> [!CAUTION]
-> **DIRECT PUSHES TO `main` OR `staging` ARE STRICTLY PROHIBITED.**
-> All commits to protected branches MUST arrive via merged Pull Requests. Direct pushes trigger `.github/workflows/main-guard.yml` and will be flagged as security/governance violations.
-> Full operating details: see [SOP 001: Branching, Pull Request & Deployment Governance](docs/sops/branch-and-pr-governance.md).
+This is the short version. The authoritative detail lives in:
+- [`docs/ci-cd.md`](docs/ci-cd.md) — the pipeline and how code reaches production.
+- [`docs/sops/`](docs/sops/README.md) — the operating procedures (branching, change
+  management, incidents, backups, ADRs).
+- [`AGENTS.md`](AGENTS.md) — rules agents must follow.
 
-## 1. Governance & CI/CD Lifecycle
+## The one rule
 
-We enforce a strict branching and environment progression strategy:
-- **`main`**: The production branch. Protected by `main-guard.yml`. Pushes must only originate from merged PRs.
-- **`staging`**: The pre-production testing branch. Direct pushes are prohibited.
-- **Feature Branches**: `feat/<issue-id>-<name>`, `fix/<issue-id>-<name>`, or `docs/<name>`.
+**Production never auto-deploys. Every change lands through a pull request into
+`staging`; production only moves via an explicit, human-approved promotion.**
 
-### Workflow
-1. **GitHub Issues**: Every change must map to a tracked GitHub Issue (`gh issue list`).
-2. **Solution Planning & ADRs**: Significant changes (e.g., adding Langfuse, pgvector caches, or changing LLM gateways) require an Architecture Decision Record (ADR) stored in `docs/adrs/`. 
-3. **Branching**: Branch from latest `main` or `staging` (`git checkout -b feat/...`).
-4. **Local Verification**: Pass all 125+ tests (`.venv/bin/pytest tests/`) and frontend typecheck (`npm run build`).
-5. **Pull Request (PR)**: Open PR targeting `staging` (`gh pr create`). This triggers automated CI gates (`pr.yml`, `eval-gate.yml`).
-6. **PR Review & Merge**: Once CI passes, merge via `gh pr merge --squash` or `gh pr merge --merge`.
-7. **Promotion to Prod**: Merge `staging` into `main` via PR to trigger the production deployment.
+```
+feature branch ──PR──► staging ──(auto)──► STAGING ──► verify
+                         │
+       staging ──PR──► main (merge only) ──► promote.yml (gated) ──► PRODUCTION
+```
 
-## 2. ADR Requirements
+- Never push directly to `main` or `staging` (a local hook + a guard workflow flag it).
+- Never deploy to production from a feature branch. Never skip staging.
 
-Before implementing a complex feature (e.g., Issue #19 Multi-Replica Shared Query Status Store, Issue #6 Native pgvector Semantic Cache), you MUST write an ADR:
-- **Format**: Follow the standard format (Title, Context, Decision, Consequences).
-- **Review**: The ADR must be peer-reviewed before implementation begins.
+## Workflow
 
-## 3. Development Guidelines
+1. **Pick or file an issue.** Use the issue templates (bug / feature / task).
+   Architecturally significant changes get an **ADR first** (see `docs/sops/adr-policy.md`).
+2. **Branch:** `feat/<issue>-<name>`, `fix/<issue>-<name>`, `docs/<name>`,
+   `chore/<name>`, `ci/<name>`.
+3. **Commit** in [Conventional Commits](https://www.conventionalcommits.org/):
+   `feat(scope): …`, `fix(scope): …`, `docs: …`, `refactor: …`, `test: …`,
+   `chore: …`, `ci: …`. PR titles must be conventional too (CI enforces it).
+4. **Run the gates** before pushing:
+   ```bash
+   ./scripts/check-gates.sh          # ADRs + pytest + frontend build
+   ```
+5. **Open a PR** against `staging` using the template. Link the issue (`Closes #N`).
+   CI (`pr.yml`) must be green; a reviewer must approve.
+6. **Merge** → `deploy-staging.yml` deploys staging automatically. Verify on
+   staging (web **and** API).
+7. **Promote**: merge `staging → main`, then dispatch `promote.yml` and approve
+   the production gate.
 
-- **Environment**: Always use `.venv/` for Python commands. Frontend commands must be run within `frontend/` using Node.js v20+.
-- **Tests**: Do not weaken or delete existing tests to make changes look successful.
-- **Security**: Zero hardcoded secrets. Use environment variables. Do not alter RLS deny-by-default rules on public tables without an ADR.
+## Definition of done
 
-## 4. Specific Rollout Plans (Next Phases)
+A change is not done until:
 
-### Phase 1: Streaming & Gateway
-- **Issue #1**: Ensure SSE Streaming works perfectly in staging before prod.
-- **Issue #2 (LiteLLM)**: Gateway must default to `mistral`, with `modal` as a backup.
+- [ ] Tests pass and cover the change (`.venv/bin/pytest tests/`, `npm run build`).
+- [ ] Docs are updated (see [`docs/sops/change-management-deployment.md`](docs/sops/change-management-deployment.md)).
+- [ ] An **ADR** exists for any architecturally significant decision.
+- [ ] No secrets, keys or credentials are committed (CI runs a secret scan).
 
-### Phase 2: State & Storage
-- **Issue #19**: Multi-replica shared store MUST be deployed to staging and proven safe *before* we scale Railway replicas.
-- **Issue #6**: pgvector must run alongside in-memory caches in a shadow-mode before hard cutover.
+## Where things live
 
-### Phase 3: Observability & Quality
-- **Issue #8**: Automated CI Gate runs all `tests/`. Must block PRs if score drops.
-- **Issue #7**: Langfuse tracing must be implemented cleanly across all agents without adding latency to the main critical path.
+| Path | What |
+|---|---|
+| `backend/` | FastAPI backend (server, pipeline, core, config, evaluation) |
+| `frontend/` | Vite + React 18 SPA |
+| `ingestion/` | CPU document-ingestion CLI (see `docs/data_ingestion.md`) |
+| `database/migrations/` | Versioned Supabase SQL migrations |
+| `docs/` | All documentation (start at `docs/ci-cd.md` + `docs/architecture.md`) |
+| `.github/` | CI workflows, issue/PR templates, CODEOWNERS, dependabot |
+| `scripts/` | `check-gates.sh`, `check-adrs.sh`, `install-hooks.sh`, `setup-github-secrets.sh` |
+
+## Reporting security issues
+
+Do **not** open a public issue. Use the private advisory flow — see
+[`SECURITY.md`](SECURITY.md).

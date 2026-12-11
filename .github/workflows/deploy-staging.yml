@@ -39,6 +39,8 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Build Frontend
         working-directory: ./frontend
+        env:
+          VITE_API_BASE_URL: ${{ vars.API_URL_STAGING || 'https://acaicia-backend-staging.up.railway.app' }}
         run: |
           npm ci
           npm run build

@@ -8,6 +8,8 @@ This document outlines the high-level infrastructure, multi-agent logic flow, an
 
 acAIcia relies on a highly decoupled ecosystem split between a **Vite + React 18 SPA Frontend** (Railway), a **Railway FastAPI Backend** (Mistral inference, `backend/server.py`), and **Supabase** (Postgres, pgvector, & Full-Text Search). The legacy Modal deployment (`backend/app.py`) is retained for rollback only — see `docs/railway_migration.md` and ADR 0009.
 
+Document entry (ingestion) is deliberately **off both cloud runtimes**: `ingestion/ingest.py` runs on CPU wherever an operator has the service-role key, and writes the same 768-dim `bge-base-en-v1.5` vectors the backend embeds queries with. See `docs/data_ingestion.md`.
+
 ```mermaid
 flowchart TD
     User([fa:fa-user User]) <-->|HTTPS / React SPA UI| UI[Vite + React 18 Frontend — Railway]
@@ -18,6 +20,9 @@ flowchart TD
 
     %% Hybrid Retrieval
     API <-->|Hybrid Search RRF: pgvector + TSVECTOR| DB[(Supabase Postgres DB)]
+
+    %% Document entry (offline CLI, no Modal)
+    CLI[ingestion/ingest.py — CPU bge-base-en-v1.5] -->|documents_catalog + document_embeddings + ingestion_logs| DB
 
     %% Telemetry & Feedback
     API -->|Async Logging| Tel[(query_interaction_logs / query_chunk_logs / query_feedback / evaluation_runs)]
@@ -43,9 +48,9 @@ flowchart TD
 ## 2. Core Architectural Pillars
 
 1. **Multi-Session & Profile Management:**
-   - **Guest Session Mode:** Immediate access without login with local 20-query count limit.
+   - **Machine-scoped guest sessions:** immediate access without login; the browser generates a machine UUID (`acaicia_machine_id`) sent as `guest_session_id`. There is currently **no authentication or RBAC** — `AuthContext` returns a fixed `researcher` role and no user. Guest usage is not query-limited today (`guestQueryCount` is a stub).
    - **Persistent Multi-Session History:** `localStorage` backed session management (`+ New Research Chat`, switching between sessions, session deletion) both for guests and researchers.
-   - **Authenticated Researcher Mode:** Role-based access control unlocking custom LLM provider selection (Gemini, NVIDIA, DeepSeek) and custom synthesis instructions.
+   - **Researcher profile mode (by `user_id`):** custom synthesis instructions stored in `user_profiles`; the active LLM provider is admin-governed and read-only for users.
 2. **Domain-Bounded Semantic Response Caching:**
    - Vector similarity search (`semantic_cache`) returning instant answers (<50ms) for repeat or near-identical queries (similarity >= 0.98).
    - **Domain Topic Guard:** Queries must belong to the exact same research domain (`topic_category`) to prevent cross-domain cache contamination (ADR 0007).

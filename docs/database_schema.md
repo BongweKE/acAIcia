@@ -11,6 +11,7 @@ erDiagram
     user_profiles ||--o{ conversations : owns
     conversations ||--o{ conversation_messages : contains
     documents_catalog ||--o{ document_embeddings : contains
+    documents_catalog ||--o{ ingestion_logs : "logged by"
     query_interaction_logs ||--o{ query_chunk_logs : logs
     query_interaction_logs ||--o{ query_feedback : receives
     user_profiles ||--o{ query_interaction_logs : triggers
@@ -45,8 +46,22 @@ erDiagram
         text title
         text[] authors
         integer publication_year
+        text[] topic_keywords
         text doi
         text url_link
+        text content_hash
+        text source_filename
+        timestamptz ingested_at
+    }
+
+    ingestion_logs {
+        uuid log_id PK
+        timestamptz timestamp
+        text filename
+        integer chunks_created
+        text status
+        text error_message
+        uuid document_id FK
     }
 
     document_embeddings {
@@ -54,6 +69,7 @@ erDiagram
         uuid document_id FK
         text chunk_text
         vector_768 embedding
+        integer chunk_index
     }
 
     query_interaction_logs {
@@ -189,7 +205,7 @@ Ranks documents catalog entries by total retrieval count in `query_chunk_logs` a
 
 ## Database Migrations
 Run SQL migrations in order in your Supabase SQL Editor:
-- [001_add_auth_and_telemetry.sql](../database_schema.sql) — User profiles, conversation history, telemetry, RRF retrieval.
+- [001_add_auth_and_telemetry.sql](../database/migrations/001_add_auth_and_telemetry.sql) — User profiles, conversation history, telemetry, RRF retrieval.
 - [002_fix_semantic_cache.sql](../database/migrations/002_fix_semantic_cache.sql) — Add comma-separated embedding text representation.
 - [003_advanced_analytics.sql](../database/migrations/003_advanced_analytics.sql) — Analytics schema, topic taxonomy, cost tracking, RAGAS scores, alerts, and views.
 - [004_fix_semantic_cache_topic_guard.sql](../database/migrations/004_fix_semantic_cache_topic_guard.sql) — Add domain topic category isolation to semantic cache, set similarity threshold to 0.98, and align raw query vector storage.
@@ -197,6 +213,10 @@ Run SQL migrations in order in your Supabase SQL Editor:
 - [006_fix_hybrid_retrieval_perf.sql](../database/migrations/006_fix_hybrid_retrieval_perf.sql) — HNSW vector + GIN full-text indexes on `document_embeddings`; fixes `match_documents_hybrid` statement-timeout failures.
 - [007_db_security_perf_hardening.sql](../database/migrations/007_db_security_perf_hardening.sql) — Invoker-safe `popular_documents` view, pinned function `search_path`, FK covering indexes, duplicate-index cleanup.
 - [008_lock_down_public_rls.sql](../database/migrations/008_lock_down_public_rls.sql) — Enable RLS (deny-by-default, no policies) on the four core tables. See [ADR 0010](adrs/0010-database-security-posture-rls-deny-by-default.md).
+- [009_shared_query_status.sql](../database/migrations/009_shared_query_status.sql) — `query_jobs` table so any replica can serve `/query/status/{id}`.
+- [010_native_pgvector_semantic_cache.sql](../database/migrations/010_native_pgvector_semantic_cache.sql) — Semantic cache lookup inside pgvector. See [ADR 0012](adrs/0012-native-pgvector-semantic-cache.md).
+- [011_fix_pgvector_cache_and_evaluation_system.sql](../database/migrations/011_fix_pgvector_cache_and_evaluation_system.sql) — Cache RPC cast fix and evaluation trend aggregation.
+- [012_ingestion_idempotency.sql](../database/migrations/012_ingestion_idempotency.sql) — `documents_catalog.content_hash` / `source_filename` / `ingested_at`, `document_embeddings.chunk_index`, `ingestion_logs.document_id`. Required by `ingestion/ingest.py` for hash-based dedupe.
 
 ### Security posture
 All `public` tables run with **RLS enabled and no policies**: the `anon`/`authenticated`

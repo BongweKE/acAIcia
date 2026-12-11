@@ -1,14 +1,51 @@
-name: PR Checks & Preview
+name: PR Checks
 
 on:
   pull_request:
     branches: [main, staging]
+
+permissions:
+  contents: read
 
 concurrency:
   group: pr-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
+  pr_title:
+    name: Conventional PR title
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          set -e
+          pattern='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-zA-Z0-9._/-]+\))?!?: .+'
+          if ! printf '%s' "$TITLE" | grep -Eq "$pattern"; then
+            echo "::error::PR title is not a Conventional Commit: '$TITLE'"
+            echo "Expected e.g. 'fix(citation): strip duplicate References'."
+            exit 1
+          fi
+          echo "OK: $TITLE"
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # Scans the commits this PR introduces and fails on a detected credential.
+      - name: gitleaks
+        uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: 'false'
+
   lint_and_types:
     name: Lint & Typecheck (Frontend)
     runs-on: ubuntu-latest
@@ -51,3 +88,11 @@ jobs:
         run: |
           source .venv/bin/activate
           python -m pytest tests/
+
+  adrs:
+    name: ADR validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check ADRs
+        run: bash scripts/check-adrs.sh

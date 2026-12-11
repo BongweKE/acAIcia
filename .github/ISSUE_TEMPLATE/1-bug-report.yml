@@ -1,0 +1,39 @@
+name: Bug report
+description: Report a defect or regression in acAIcia
+title: "fix: "
+labels: [bug]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened
+      description: One or two sentences. What did you expect vs what happened?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Go to ...
+        2. Run / query ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      options: [P0 - production down / data loss, P1 - broken core flow, P2 - degraded, P3 - cosmetic]
+    validations:
+      required: true
+  - type: input
+    id: component
+    attributes:
+      label: Component
+      placeholder: e.g. retrieval pipeline, synthesis, citation, admin, ingestion, frontend
+  - type: textarea
+    id: logs
+    attributes:
+      label: Evidence
+      description: query_id, Supabase ingestion_logs row, Railway logs, or screenshots.

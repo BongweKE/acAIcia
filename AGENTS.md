@@ -174,7 +174,7 @@ The backend query engine (`backend/pipeline.py`, served by `backend/server.py`) 
 
 1. **Python Environment & Backend Deployment**:
    - Virtual environment is located at `.venv/`. **ALWAYS** call Python and CLI commands using `.venv` executables.
-   - **Railway backend (active)**: deploy from the repo root with `railway up --service "acAIcia Backend" --environment production` (uses `backend/Dockerfile`). Set variables with `railway variable set`.
+   - **Deploy via the pipeline, never manually to production.** `deploy-staging.yml` deploys the `staging` environment on merge to `staging`; `promote.yml` (gated) deploys production. Manual `railway up` is for local staging troubleshooting only — never from a laptop to production.
    - **Modal (legacy, rollback only)**: `.venv/bin/modal deploy backend/app.py` — only works once the Modal workspace spend limit is resolved.
 
 2. **Frontend React SPA Execution**:
@@ -200,12 +200,23 @@ The backend query engine (`backend/pipeline.py`, served by `backend/server.py`) 
    - The authoritative engineering backlog is tracked in [`BACKLOG.md`](BACKLOG.md) and [`future-changes/`](future-changes/).
    - Priority sequence: **P0 Hotfixes & Security** (Sprint 0: **#21 Citation Quality Fix**, Migration 005 RLS, CSV 401 fix, exact token telemetry, eval worker error handling, rollback auth) → **P1 Wins** (Phase 1: Streaming SSE, cost model updates, reranker, LiteLLM gateway) → **P2 Scale** (Phase 2: multi-replica shared store, pgvector cache, CI eval gate, Langfuse) → **P3 Hardening** (Phase 3: bge-m3, structured outputs, Modal deprecation).
 
-8. **Branch Protection & Pull Request Governance (MANDATORY SOP 001)**:
-   - **Direct pushes to `main` or `staging` are strictly prohibited.**
-   - All commits must originate from a dedicated feature, fix, or documentation branch (`feat/*`, `fix/*`, `docs/*`).
-   - Every change must pass local unit tests (`.venv/bin/pytest tests/`) and frontend typechecks (`npm run build`) before remote push.
-   - Pushes must arrive via Pull Requests created with `gh pr create` and merged via `gh pr merge`.
-   - `.github/workflows/main-guard.yml` enforces that commits arriving on `main` have an associated PR. Direct pushes fail CI.
-   - Consult [SOP 001: Branching, Pull Request & Deployment Governance](docs/sops/branch-and-pr-governance.md) and [`CONTRIBUTING.md`](CONTRIBUTING.md) for full protocol.
+8. **Branch Protection & Pull Request Governance (MANDATORY — SOP 001 / SOP 002)**:
+   - **Production never auto-deploys.** `main` = "approved for production" (merging deploys nothing). Production moves only via a gated `promote.yml` (manual dispatch + `production` environment approval). See [`docs/ci-cd.md`](docs/ci-cd.md).
+   - **Direct pushes to `main` or `staging` are strictly prohibited** — enforced by `.githooks/pre-push` (run `scripts/install-hooks.sh`), `.github/workflows/main-guard.yml`, and branch protection.
+   - All commits originate from a feature/fix/docs/chore/ci branch (`feat/*`, `fix/*`, `docs/*`, `chore/*`, `ci/*`).
+   - Run the gates before pushing: `./scripts/check-gates.sh` (ADR check + `.venv/bin/pytest tests/` + `cd frontend && npm run build`).
+   - Commits and PR titles are **Conventional Commits** (`type(scope): subject`) — CI enforces the PR title.
+
+9. **CI/CD & DevOps practices (MANDATORY)**:
+   - Flow: `feature → PR → staging (auto-deploy) → verify → staging→main PR → gated promote → production`. Never skip staging; never deploy to prod from a feature branch; never hand-patch production.
+   - **Migrations are forward-only & additive**; every new table has `ENABLE ROW LEVEL SECURITY` (ADR 0010). Migrations land before the code that reads the new schema.
+   - **Secrets**: never commit or log keys. A `gitleaks` scan runs in `pr.yml`; a leaked secret is rotated, not just deleted. GitHub holds only CI/eval secrets (via `scripts/setup-github-secrets.sh`); runtime secrets live in Railway env vars per environment.
+   - **Definition of done**: tests pass + docs updated + ADR (if significant) + no secrets + verified on staging.
+   - **Rollback**: `git revert` on a branch → PR → staging → promote. Never force-push.
+
+10. **ADR, incidents & backups (SOP 003/004/005)**:
+    - Write an ADR (`docs/adrs/`) for any architecturally significant change — before/alongside implementation, immutable once accepted, superseded not rewritten. See [`docs/sops/adr-policy.md`](docs/sops/adr-policy.md).
+    - Incidents follow [`docs/sops/incident-response.md`](docs/sops/incident-response.md): detect → declare (P0–P3) → communicate within 15 min → blameless review.
+    - Backups & DR per [`docs/sops/backup-disaster-recovery.md`](docs/sops/backup-disaster-recovery.md): Supabase daily backups + monthly restore drill.
 
 
