@@ -1,5 +1,5 @@
 # Build stage for React frontend
-FROM node:20-slim AS builder
+FROM node:25-slim AS builder
 WORKDIR /app/frontend
 # Railway injects service variables as Docker build args when declared here,
 # so Vite can inline the backend URL at build time.
@@ -11,7 +11,7 @@ COPY frontend/ ./
 RUN npm run build
 
 # Production stage using serve
-FROM node:20-slim
+FROM node:25-slim
 WORKDIR /app
 RUN npm install -g serve
 COPY --from=builder /app/frontend/dist ./dist
