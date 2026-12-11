@@ -66,7 +66,7 @@ jobs:
           node-version: 20
       - name: Install Railway CLI
         run: npm install -g @railway/cli
-      - name: Deploy Production
+      - name: Deploy Production (backend + frontend)
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN_PRODUCTION }}
         run: |
@@ -74,7 +74,10 @@ jobs:
             echo "::error::RAILWAY_TOKEN_PRODUCTION secret is not configured. See docs/ci-cd.md."
             exit 1
           fi
-          railway up --environment production --ci -m "production promote: ${{ github.sha }}"
+          # Production has no git-source on either service, so both are deployed
+          # explicitly here (the frontend bakes VITE_API_BASE_URL at build time).
+          railway up --service "acAIcia Backend" --environment production --ci -m "production promote (backend): ${{ github.sha }}"
+          railway up --service acAIcia --environment production --ci -m "production promote (frontend): ${{ github.sha }}"
 
   smoke_production:
     name: Smoke test (Production)
