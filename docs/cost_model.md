@@ -116,7 +116,7 @@ fastest (5.3 s).
 | Premium news | $50 / 1,000 calls |
 | Libraries (document upload) | OCR $3/1k pages · indexing $1/M tokens · $0.01/call |
 | OCR 4.1 | $4 / 1,000 pages |
-| Mistral Embed | $0.10 / 1M input tokens |
+| Mistral Embed | $0.10 / 1M input tokens (not used — corpus embeddings are local bge-base-en-v1.5) |
 | Mistral Large 3 | $0.50 in / $1.50 out |
 | Mistral Medium 3.5 | $1.50 in / $7.50 out |
 | Moderation 2 | free |
@@ -252,7 +252,8 @@ flowchart LR
    supports it; it's a thin pipeline change, marginal cost is ~$0.0002/image, and
    it directly serves researchers (maps, field data, charts, figures).
 2. **Publication-source connectors — highest research value.** Free APIs; the
-   real cost is ingestion, which we already do. Broaden coverage with Crossref +
+   real cost is ingestion, which is currently a CPU CLI with $0 API spend (no GPU,
+   no Modal) — see [data_ingestion.md](data_ingestion.md). Broaden coverage with Crossref +
    OpenAlex + arXiv with negligible new spend.
 3. **Web search — useful, but gate it.** $0.03/search is ~20× a text answer, so
    make it an explicit opt-in per query rather than default-on.

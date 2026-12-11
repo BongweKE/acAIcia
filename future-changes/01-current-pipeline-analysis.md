@@ -1,4 +1,12 @@
-# 01 — Current Pipeline Analysis
+# Current Pipeline Analysis (HISTORICAL SNAPSHOT)
+
+> **Superseded as of 2026-12-10.** This document describes the pre-migration
+> Modal/Gemma pipeline and is kept for historical context only. Current
+> architecture: [docs/architecture.md](../docs/architecture.md),
+> [docs/backend_agents.md](../docs/backend_agents.md),
+> [docs/data_ingestion.md](../docs/data_ingestion.md). Ingestion in particular is
+> now the CPU CLI `ingestion/ingest.py`, not Modal.
+
 
 > How the acAIcia pipeline was built, the technologies used, and where each
 > component lives. This is the "as-is" reference for the roadmap.

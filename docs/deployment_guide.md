@@ -46,15 +46,23 @@ railway variable set ADMIN_API_KEY=<key> --service "acAIcia Backend" --skip-depl
 Run SQL migrations in order in the **Supabase SQL Editor** (or via `psql`):
 
 ```
-001_add_auth_and_telemetry.sql            ← Auth, telemetry, chunk logs, RRF RPC
-002_fix_semantic_cache.sql                ← Cache embedding-text representation
-003_advanced_analytics.sql                ← Analytics, taxonomy, RAGAS, alerts, views
-004_fix_semantic_cache_topic_guard.sql    ← Topic isolation + 0.98 threshold
-005_evaluation_system.sql                 ← Evaluation runs/details/canaries/trends
-006_fix_hybrid_retrieval_perf.sql         ← HNSW + GIN indexes (fixes hybrid timeout)
-007_db_security_perf_hardening.sql        ← invoker view, search_path, FK indexes
-008_lock_down_public_rls.sql              ← RLS deny-by-default on core tables
+001_add_auth_and_telemetry.sql             ← Auth, telemetry, chunk logs, RRF RPC
+002_fix_semantic_cache.sql                 ← Cache embedding-text representation
+003_advanced_analytics.sql                 ← Analytics, taxonomy, RAGAS, alerts, views
+004_fix_semantic_cache_topic_guard.sql     ← Topic isolation + 0.98 threshold
+005_evaluation_system.sql                  ← Evaluation runs/details/canaries/trends
+006_fix_hybrid_retrieval_perf.sql          ← HNSW + GIN indexes (fixes hybrid timeout)
+007_db_security_perf_hardening.sql         ← Invoker view, search_path, FK indexes
+008_lock_down_public_rls.sql               ← RLS deny-by-default on core tables
+009_shared_query_status.sql                ← query_jobs for multi-replica polling
+010_native_pgvector_semantic_cache.sql     ← Cache lookup in pgvector (no Python cosine)
+011_fix_pgvector_cache_and_evaluation_system.sql ← Cache RPC cast fix, eval trends
+012_ingestion_idempotency.sql              ← content_hash dedupe + ingestion traceability
 ```
+
+> Migrations 009–012 were added after the Modal → Railway move; run any that are
+> missing. `012` is required for hash-based ingestion dedupe (the CLI degrades to
+> title+DOI matching without it).
 
 > All `public` tables run with RLS enabled and **no policies** — the backend uses
 > the service-role key; the frontend never talks to Supabase directly. See ADR 0010.
@@ -127,3 +135,28 @@ Hardcoded in `backend/config.py` (`COST_PER_1M_TOKENS`) and used for the
 
 > Update `COST_PER_1M_TOKENS` in `backend/config.py` (not `backend/app.py`) as
 > provider prices change, then redeploy the backend.
+
+---
+
+## 7. Data entry (adding publications)
+
+Ingestion does **not** run on Railway or Modal any more. It is a CPU CLI run by
+an operator with the service-role key:
+
+```bash
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+pip install -r ingestion/requirements-ingest.txt
+
+python ingestion/ingest.py --verify-only          # DB + model + RPC readiness
+python ingestion/ingest.py path/to/report.pdf     # ingest one file
+python ingestion/ingest.py ingestion/data         # ingest a folder
+```
+
+Before the first batch, apply `database/migrations/012_ingestion_idempotency.sql`
+so re-runs are deduped by file hash. Metadata (authors, year, DOI) comes from
+`ingestion/data/metadata.json`; files without it ingest fine but produce weak
+citations. Full runbook, failure modes and verification queries:
+[docs/data_ingestion.md](data_ingestion.md).
+
+The legacy Modal path (`ingestion/upload.py` + `ingestion/app.py`) requires a
+working `ciforicraf-ai` workspace and is not an operational option today.

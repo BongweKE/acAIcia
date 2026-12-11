@@ -1,0 +1,18 @@
+{
+  "example-report.pdf": {
+    "title": "Full publication title as printed on the cover",
+    "authors": ["Kartiwa, B.", "Adi, S.H."],
+    "publication_year": 2025,
+    "topic_keywords": ["peatlands", "hydrology"],
+    "doi": "10.1016/j.ecolind.2025.112233",
+    "url_link": "https://doi.org/10.1016/j.ecolind.2025.112233"
+  },
+  "another-report.docx": {
+    "title": "Second title",
+    "authors": ["Mwangi, J."],
+    "publication_year": 2024,
+    "topic_keywords": ["agroforestry", "soil carbon"],
+    "doi": null,
+    "url_link": "https://www.cifor-icraf.org/publications/another-report"
+  }
+}

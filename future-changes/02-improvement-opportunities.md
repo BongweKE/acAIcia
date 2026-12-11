@@ -453,7 +453,7 @@ context window (captures full publication sections without truncation).
 - **Semantic chunking**: split at semantic topic boundaries rather than fixed character counts.
 
 **Tradeoffs**:
-- Re-embedding 176k chunks requires a dedicated batch job (~1–2 hours).
+- Re-embedding the current corpus (~21k chunks; re-measure before planning) requires a dedicated batch job (~1–2 hours).
 - Parent-child requires storing both child and parent embeddings, plus the
   parent-child foreign key relationship.
 - `bge-m3` is 5× larger than `bge-base`; inference is slower (~100ms vs ~20ms per query on CPU).
