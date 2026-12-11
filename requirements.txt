@@ -1,5 +1,5 @@
 # Modal & Backend Core
-modal==1.3.5
+modal==1.7.0
 fastapi[standard]
 pydantic
 
@@ -20,7 +20,7 @@ chainlit
 requests
 
 # Evaluation
-deepeval>=0.21.0    # RAG eval: Faithfulness, AnswerRelevancy, ContextualPrecision, Recall
+deepeval>=4.3.7    # RAG eval: Faithfulness, AnswerRelevancy, ContextualPrecision, Recall
 litellm
 sentence-transformers
 langfuse
