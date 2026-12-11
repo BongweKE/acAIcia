@@ -111,3 +111,25 @@ railway deployment list --service "acAIcia Backend" --environment production --j
 2. Admin access is now gated: `/admin/*` (and `POST /settings`) require
    `Authorization: Bearer <ADMIN_API_KEY>`, and the frontend `/admin` page
    requires the key before rendering any content.
+
+---
+
+## Current state (2026-12-10)
+
+The migration above moved **query serving** to Railway; it left **data entry**
+(ingestion) on Modal. Since the Modal workspace is still disabled, ingestion was
+effectively unavailable until it was moved off Modal as well:
+
+* `ingestion/ingest.py` (CPU, `BAAI/bge-base-en-v1.5`, hash-idempotent) is now the
+  supported document-entry path. It writes the same tables and vector space the
+  Railway backend queries. See [docs/data_ingestion.md](data_ingestion.md) and
+  [ADR 0017](adrs/0017-modal-free-cpu-ingestion.md).
+* `ingestion/app.py` / `ingestion/upload.py` (Modal T4, `acaicia-data-volume`) are
+  legacy. The volume may still hold the original source files; it is not needed to
+  add documents.
+* Migrations 009–012 were added after this runbook was written. Apply any that are
+  missing, in order (`009` shared query status, `010` pgvector cache, `011` cache
+  RPC cast fix, `012` ingestion idempotency).
+* Backend/query rollback to Modal (Options A–C above) still applies, but a rollback
+  does **not** restore ingestion: the Modal workspace budget must be resolved
+  separately.

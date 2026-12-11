@@ -59,7 +59,12 @@ Mistral as the only inference provider.
   status is persisted to a file store (`ACAICIA_DATA_DIR`) with a Supabase
   fallback in `/query/status/{id}`.
 * **State**: Supabase (documents/telemetry) + local file store; no Modal
-  Volumes, no `modal.Dict`, no GPU, no cron.
+  Volumes, no `modal.Dict`, no GPU, no cron for the **serving** path.
+* **Out of scope — ingestion**: this ADR moves query serving only. Corpus
+  construction still needs `ingestion/` and was left on Modal
+  (`acaicia-ingestion`, `gpu="T4"`, volume `acaicia-data-volume`). That dependency
+  was later removed by [ADR 0017](0017-modal-free-cpu-ingestion.md), which replaces
+  the Modal job with the CPU CLI `ingestion/ingest.py`.
 * **Provider**: `LLM_PROVIDER=mistral`; the `modal` (Gemma) option is removed
   from the admin UI.
 * **`backend/app.py` is retained unchanged as the legacy Modal deployment**

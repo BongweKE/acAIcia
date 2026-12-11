@@ -18,7 +18,7 @@ This Standard Operating Procedure (SOP) defines the mandatory lifecycle for all 
 
 | Branch | Environment | Protection Rules | Allowed Ingestion |
 | :--- | :--- | :--- | :--- |
-| **`main`** | **Production** (`acaicia.org`, `acaicia-backend-production`) | Protected by `.github/workflows/main-guard.yml`. Direct pushes will fail CI. | Merged Pull Requests from `staging` (or critical hotfix PRs). |
+| **`main`** | **Production ref** — the "approved for production" branch. Merging here deploys **nothing**; production moves only via a gated `promote.yml`. | Protected by `.github/workflows/main-guard.yml` + branch protection. Direct pushes will fail CI. | Merged Pull Requests from `staging` (or critical hotfix PRs). |
 | **`staging`** | **Staging / Pre-production** | Integration testing branch. Protected against uncoordinated direct pushes. | Merged Pull Requests from feature/fix branches. |
 | **`feat/*`**, **`fix/*`**, **`docs/*`**, **`chore/*`** | **Ephemeral Working Branches** | Unprotected. Created locally, pushed to GitHub remote for PR generation. | Direct commits by author. |
 
@@ -98,15 +98,23 @@ Before pushing to remote:
   ```
 
 ### Step 7: PR Merge & Promotion
-- Once all checks pass and changes are approved, merge via GitHub CLI or UI:
+- Once all checks pass and changes are approved, merge the feature PR into
+  `staging` (this auto-deploys the staging environment):
   ```bash
   gh pr merge --squash --delete-branch
   ```
-- To promote `staging` to `main`:
+- Verify on staging, then open a `staging → main` PR (marks the change approved
+  for production — it deploys **nothing** on its own):
   ```bash
   gh pr create --title "chore: Promote staging to main" --base main --head staging
   gh pr merge --merge
   ```
+- Deploy production via the gated promotion workflow (manual + approval gate):
+  ```bash
+  gh workflow run "Promote to Production" --ref main
+  ```
+
+Full deployment mechanics: [`docs/ci-cd.md`](../ci-cd.md) and SOP 002.
 
 ---
 

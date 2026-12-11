@@ -516,11 +516,27 @@ flowchart TD
 
 ---
 
+#### Issue #23: Modal-Free Ingestion (Document Entry) — ✅ Implemented 2026-12-10
+- **Priority**: `priority:p0` | **Phase**: Sprint 0 (operational blocker) | **Effort**: Medium
+- **Component**: Ingestion (`ingestion/ingest.py`, `database/migrations/012_ingestion_idempotency.sql`)
+- **Problem Statement**:
+  - Data entry ran only on the disabled Modal workspace, so no new publications could be added.
+  - The old path had no idempotency (18 duplicated titles in the live corpus, orphan catalog rows on failure) and lost documents to UTF-16 surrogate insert errors.
+- **Implementation**:
+  1. `ingestion/ingest.py` — CPU `bge-base-en-v1.5` (768-dim), 2500/250 chunks, surrogate sanitization, OCR guidance, embed-before-write, cascade rollback on chunk failure.
+  2. Migration 012 — unique `content_hash`, `source_filename`, `ingested_at`, `chunk_index`, `ingestion_logs.document_id`.
+  3. `tests/test_ingestion_cli.py` (18 tests) + `docs/data_ingestion.md` rewrite + ADR 0017.
+- **Verified**: synthetic probe ingested, retrieved at rank #1 (0.754), then deleted; corpus restored to 452 docs / 21,119 chunks.
+- **Remaining**: apply migration 012 in Supabase; optionally de-duplicate the 18 legacy titles.
+
+---
+
 ## 📊 Traceability Matrix & Cross-References
 
 | Backlog Issue | Primary Component | Related ADR / Document | Target Metric / Outcome |
 |:---|:---|:---|:---|
 | **#21** | Citation Pipeline | [docs/backend_agents.md](docs/backend_agents.md) | Zero duplicate References; source-to-citation alignment ≥ 90% |
+| **#23** | Data Ingestion | [ADR 0017](docs/adrs/0017-modal-free-cpu-ingestion.md) | Document entry works without Modal; 0 duplicate ingests |
 | **#13** | Database Migration | [ADR 0010](docs/adrs/0010-database-security-posture-rls-deny-by-default.md) | 100% RLS compliance; eval persistence |
 | **#14** | Admin CSV Export | [ADR 0002](docs/adrs/0002-machine-uuid-guest-tracking-and-admin-model-governance.md) | Zero 401 errors on admin CSV downloads |
 | **#15** | Token Telemetry | [docs/cost_model.md](docs/cost_model.md) | Exact input/output token cost tracking |

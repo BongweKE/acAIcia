@@ -1,0 +1,25 @@
+# CODEOWNERS — who must review what (segregation of duties).
+#
+# GitHub requests these reviewers on every PR that touches the matching path.
+# On a plan where branch protection/rulesets are available (this repo is
+# public, so they are), enable "Require review from Code Owners" on `main` so
+# the review is mandatory (see docs/ci-cd.md → "Branch protection & SoD").
+#
+# Order matters: the LAST matching pattern wins.
+
+# Default owner for the whole repo.
+*                       @BongweKE
+
+# Governance: the pipeline, issue/PR templates, hooks and CODEOWNERS itself.
+/.github/               @BongweKE
+/.githooks/             @BongweKE
+/scripts/               @BongweKE
+
+# Backend, database and infra — the highest-risk paths.
+/backend/               @BongweKE
+/database/              @BongweKE
+/ingestion/             @BongweKE
+
+# Decisions and policy docs are reviewed as part of the change.
+/docs/adrs/             @BongweKE
+/docs/sops/             @BongweKE

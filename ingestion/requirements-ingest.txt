@@ -1,0 +1,16 @@
+# Dependencies for the CPU ingestion CLI (ingestion/ingest.py).
+# Install with the CPU torch wheel to avoid pulling ~2 GB of CUDA libraries:
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+#   pip install -r ingestion/requirements-ingest.txt
+sentence-transformers
+torch
+PyMuPDF
+python-docx
+python-pptx
+langchain-text-splitters
+supabase
+python-dotenv
+pytest
+# Mistral enrichment (--ocr / --autometadata) — optional, lazy-imported.
+mistralai>=3.0
+pydantic

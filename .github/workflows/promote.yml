@@ -1,36 +1,28 @@
 name: Promote to Production
 
+# Manual, gated promotion. Production NEVER auto-deploys on a push to `main` —
+# a human dispatches this workflow and approves the `production` environment
+# gate. `main` only ever deploys to staging; production moves only here.
+#
+# Runbook: docs/ci-cd.md → "How to promote to production".
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
-    inputs:
-      dry_run:
-        description: 'Dry-run promotion'
-        type: boolean
-        default: false
 
 concurrency:
   group: production
   cancel-in-progress: false
 
 jobs:
-  verify_branch:
-    name: Assert Protected Branch
+  preflight:
+    name: Preflight (assert main + tests + build)
     runs-on: ubuntu-latest
     steps:
-      - name: Verify Main Branch
+      - name: Assert main branch
         run: |
           if [ "${{ github.ref }}" != "refs/heads/main" ]; then
-            echo "::error::Promote workflow can only be run from the main branch."
+            echo "::error::Promote to Production must run from main (got ${{ github.ref }})."
             exit 1
           fi
-
-  preflight:
-    name: Preflight Verifications
-    needs: verify_branch
-    runs-on: ubuntu-latest
-    steps:
       - uses: actions/checkout@v4
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -39,10 +31,10 @@ jobs:
           cache: 'pip'
       - name: Install backend dependencies & test
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL || 'https://mock.supabase.co' }}
-          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY || 'mock-key-for-testing' }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
           ADMIN_API_KEY: ${{ secrets.ADMIN_API_KEY || 'test-admin-key' }}
-          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY || 'mock-mistral-key' }}
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
         run: |
           python -m venv .venv
           source .venv/bin/activate
@@ -56,14 +48,15 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Build Frontend
         working-directory: ./frontend
+        env:
+          VITE_API_BASE_URL: ${{ vars.API_URL_PRODUCTION || 'https://acaicia-backend-production.up.railway.app' }}
         run: |
           npm ci
           npm run build
 
   deploy_railway_production:
-    name: Deploy API & Frontend → Railway (Production)
+    name: Deploy → Railway (Production)
     needs: [preflight]
-    if: github.event_name == 'push' || inputs.dry_run != true
     runs-on: ubuntu-latest
     environment: production
     steps:
@@ -73,30 +66,32 @@ jobs:
           node-version: 20
       - name: Install Railway CLI
         run: npm install -g @railway/cli
-      - name: Deploy Production API
+      - name: Deploy Production (backend + frontend)
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN_PRODUCTION }}
         run: |
           if [ -z "$RAILWAY_TOKEN" ]; then
-            echo "RAILWAY_TOKEN_PRODUCTION secret is not configured; skipping Railway deployment."
-            exit 0
+            echo "::error::RAILWAY_TOKEN_PRODUCTION secret is not configured. See docs/ci-cd.md."
+            exit 1
           fi
-          railway up --environment production --ci -m "production deploy: ${{ github.sha }}"
+          # Production has no git-source on either service, so both are deployed
+          # explicitly here (the frontend bakes VITE_API_BASE_URL at build time).
+          railway up --service "acAIcia Backend" --environment production --ci -m "production promote (backend): ${{ github.sha }}"
+          railway up --service acAIcia --environment production --ci -m "production promote (frontend): ${{ github.sha }}"
 
   smoke_production:
-    name: Automated Production Smoke Tests
+    name: Smoke test (Production)
     needs: [deploy_railway_production]
-    if: always() && needs.deploy_railway_production.result == 'success'
     runs-on: ubuntu-latest
     environment: production
     steps:
-      - name: Check Production API Health
+      - name: Check Production API health
         run: |
           API_URL="${{ vars.API_URL_PRODUCTION || 'https://acaicia-backend-production.up.railway.app' }}"
-          echo "Probing API at $API_URL/settings..."
+          echo "Probing $API_URL/settings..."
           status=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 "$API_URL/settings")
           if [ "$status" = "200" ] || [ "$status" = "401" ]; then
-            echo "✓ Production API is responding."
+            echo "✓ Production API responding ($status)."
           else
             echo "::error::Production API returned unexpected status: $status"
             exit 1
