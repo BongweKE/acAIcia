@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/BongweKE/acAIcia/security/advisories/new
+    about: Report privately — do not open a public issue.
+  - name: Backlog & roadmap
+    url: https://github.com/BongweKE/acAIcia/blob/main/BACKLOG.md
+    about: Check the tracked backlog before filing a new issue.

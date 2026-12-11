@@ -1,0 +1,30 @@
+name: Feature request
+description: Propose a new capability or improvement
+title: "feat: "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What user or operator need is unmet today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: What should change, and how would we know it worked?
+  - type: dropdown
+    id: significance
+    attributes:
+      label: Architecturally significant?
+      description: New dependency/service, schema change, auth/security, CI/CD or infra change → needs an ADR.
+      options: ["Yes — will need an ADR (docs/adrs/)", "No — routine change"]
+    validations:
+      required: true
+  - type: textarea
+    id: value
+    attributes:
+      label: Business / research value
+      description: Who benefits and why it matters to Landscape Alliance researchers.

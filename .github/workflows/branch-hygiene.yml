@@ -1,0 +1,84 @@
+name: Branch hygiene
+
+# Keeps the repo to two long-lived branches (`main`, `staging`). PR branches are
+# deleted on merge by the repository setting; this weekly sweep catches anything
+# that slipped through (direct pushes, old PRs merged before the setting).
+#
+# It never deletes a branch with an OPEN pull request, and never touches `main`
+# or `staging`. Branches without a merged PR are reported, not deleted.
+on:
+  schedule:
+    - cron: "0 5 * * 1" # Mondays 08:00 EAT
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: read
+
+concurrency:
+  group: branch-hygiene
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    name: Delete merged branches, report stragglers
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Sweep
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          echo "## Branch hygiene" >> "$GITHUB_STEP_SUMMARY"
+
+          gh pr list --repo "$REPO" --state merged --limit 1000 \
+            --json headRefName --jq '.[].headRefName' | sort -u > /tmp/merged.txt
+          gh pr list --repo "$REPO" --state open --limit 1000 \
+            --json headRefName --jq '.[].headRefName' | sort -u > /tmp/open.txt
+          gh api --paginate "repos/$REPO/branches" --jq '.[].name' | sort -u > /tmp/all.txt
+
+          deleted=0
+          kept=0
+          while read -r branch; do
+            [ -z "$branch" ] && continue
+            [ "$branch" = "main" ] && continue
+            [ "$branch" = "staging" ] && continue
+            if grep -qxF "$branch" /tmp/open.txt; then
+              kept=$((kept + 1)); continue
+            fi
+            if grep -qxF "$branch" /tmp/merged.txt; then
+              if gh api -X DELETE "repos/$REPO/git/refs/heads/$branch" >/dev/null 2>&1; then
+                echo "- deleted \`$branch\` (PR merged)"; deleted=$((deleted + 1))
+              else
+                echo "- could not delete \`$branch\` (protected?)"; kept=$((kept + 1))
+              fi
+            fi
+          done < /tmp/all.txt
+
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Deleted **$deleted** merged branch(es); kept **$kept** with open PRs." >> "$GITHUB_STEP_SUMMARY"
+
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Branches without a merged PR (review manually)" >> "$GITHUB_STEP_SUMMARY"
+          found=0
+          while read -r branch; do
+            [ -z "$branch" ] && continue
+            [ "$branch" = "main" ] && continue
+            [ "$branch" = "staging" ] && continue
+            if ! grep -qxF "$branch" /tmp/merged.txt && ! grep -qxF "$branch" /tmp/open.txt; then
+              echo "- \`$branch\`" >> "$GITHUB_STEP_SUMMARY"; found=$((found + 1))
+            fi
+          done < /tmp/all.txt
+          [ "$found" -eq 0 ] && echo "_none_" >> "$GITHUB_STEP_SUMMARY"
+
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Open PRs older than 14 days" >> "$GITHUB_STEP_SUMMARY"
+          stale=$(gh pr list --repo "$REPO" --state open --limit 200 \
+            --json number,title,createdAt \
+            --jq '.[] | select((now - (.createdAt | fromdateiso8601)) > 1209600) | "#\(.number) \(.title)"')
+          if [ -z "$stale" ]; then echo "_none_" >> "$GITHUB_STEP_SUMMARY"; else
+            printf '%s\n' "$stale" | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY"
+          fi
