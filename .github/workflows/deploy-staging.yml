@@ -46,7 +46,7 @@ jobs:
           npm run build
 
   deploy_railway_staging:
-    name: Deploy API & Frontend → Railway (Staging)
+    name: Deploy Backend → Railway (Staging)
     needs: [verify]
     runs-on: ubuntu-latest
     steps:
@@ -56,7 +56,7 @@ jobs:
           node-version: 20
       - name: Install Railway CLI
         run: npm install -g @railway/cli
-      - name: Deploy to Railway Staging
+      - name: Deploy Backend to Railway Staging
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN_STAGING }}
         run: |
@@ -64,7 +64,9 @@ jobs:
             echo "RAILWAY_TOKEN_STAGING secret is not configured; skipping Railway deployment."
             exit 0
           fi
-          railway up --environment staging --ci -m "staging deploy: ${{ github.sha }}"
+          # The frontend service has a git-source and auto-deploys on push to
+          # staging; the backend (no git-source) is deployed explicitly here.
+          railway up --service "acAIcia Backend" --environment staging --ci -m "staging deploy: ${{ github.sha }}"
 
   smoke_staging:
     name: Automated Staging Smoke Tests
